@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import LoopKitUI
 import Combine
 import LibreTransmitter
 import LoopKit
@@ -119,13 +120,17 @@ struct CalibrationEditView: View {
             NotificationView(text: "To modify these settings you need to modify the code to allow it")
         }
         List {
-            calibrationInputsSections
-            validForSection
-            if Features.allowsEditingFactoryCalibrationData {
-                saveButtonSection
-            }
+            Group {
+                calibrationInputsSections
+                validForSection
+                if Features.allowsEditingFactoryCalibrationData {
+                    saveButtonSection
+                }
             
+            }
+            .elaraRows()
         }
+        .elaraListBackground()
         .listStyle(InsetGroupedListStyle())
         .navigationBarTitle(Features.allowsEditingFactoryCalibrationData ? "Calibration Edit" : "Calibration Details")
     }

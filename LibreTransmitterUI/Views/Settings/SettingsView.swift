@@ -109,29 +109,33 @@ struct SettingsView: View {
     // also add one herer
     var body: some View {
             List {
-                headerSection
-                measurementSection
-                if let date = glucoseMeasurement.predictionDate, let prediction = glucoseMeasurement.prediction {
-                    Section(header: Text(LocalizedString("Last Blood Sugar prediction", comment: "Text describing header for Blood Sugar prediction section"))) {
-                        SettingsItem(title: "CurrentBG", detail: displayGlucosePreference.format(prediction))
-                        SettingsItem(title: "Date", detail: longDateFormatter.string(from: date) )
+                Group {
+                    headerSection
+                    measurementSection
+                    if let date = glucoseMeasurement.predictionDate, let prediction = glucoseMeasurement.prediction {
+                        Section(header: Text(LocalizedString("Last Blood Sugar prediction", comment: "Text describing header for Blood Sugar prediction section"))) {
+                            SettingsItem(title: "CurrentBG", detail: displayGlucosePreference.format(prediction))
+                            SettingsItem(title: "Date", detail: longDateFormatter.string(from: date) )
+                        }
                     }
-                }
                 
-                NavigationLink(destination: deviceInfoSection) {
-                    SettingsItem(title: "Device details")
-                }
-                
-                NavigationLink(destination: CalibrationEditView()) {
-                    Button(Features.allowsEditingFactoryCalibrationData ? "Edit calibrations" : "View factory calibrations") {
-                        print("edit calibration clicked")
+                    NavigationLink(destination: deviceInfoSection) {
+                        SettingsItem(title: "Device details")
                     }
-                }
-                advancedSection
-                sensorChangeSection
-                destructSection
                 
-            }.listStyle(InsetGroupedListStyle())
+                    NavigationLink(destination: CalibrationEditView()) {
+                        Button(Features.allowsEditingFactoryCalibrationData ? "Edit calibrations" : "View factory calibrations") {
+                            print("edit calibration clicked")
+                        }
+                    }
+                    advancedSection
+                    sensorChangeSection
+                    destructSection
+                
+                }
+                .elaraRows()
+            }
+            .elaraListBackground().listStyle(InsetGroupedListStyle())
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     doneButton
@@ -158,39 +162,43 @@ struct SettingsView: View {
 
     var deviceInfoSection: some View {
         List {
-            Section(header: Text(LocalizedString("Device Info", comment: "Text describing header for device info section"))) {
-                if !transmitterInfo.battery.isEmpty {
-                    SettingsItem(title: "Battery", detail: $transmitterInfo.battery )
+            Group {
+                Section(header: Text(LocalizedString("Device Info", comment: "Text describing header for device info section"))) {
+                    if !transmitterInfo.battery.isEmpty {
+                        SettingsItem(title: "Battery", detail: $transmitterInfo.battery )
+                    }
+                
+                    // The firmware version is not always extractable for all devices
+                    // and the libre2 direct version does not support it at all
+                    if !transmitterInfo.hardware.isEmpty {
+                        SettingsItem(title: "Hardware", detail: $transmitterInfo.hardware )
+                    }
+                    // The firmware version is not always extractable for all devices
+                    // and the libre2 direct version does not support it at all
+                    if !transmitterInfo.firmware.isEmpty {
+                        SettingsItem(title: "Firmware", detail: $transmitterInfo.firmware )
+                    }
+                
+                    SettingsItem(title: "Connection State", detail: $transmitterInfo.connectionState )
+                    SettingsItem(title: "Transmitter Type", detail: $transmitterInfo.transmitterType )
+                
+                    // The mac address of a given device is normally not available on ios
+                    // Only the bluetooth identifier, which is a normalized derivative of the mac address is available
+                    // However, some transmitters, such as the bubble, provide their own mac address as part of its advertisement info
+                    // which we extract and put herer
+                    if !transmitterInfo.transmitterMacAddress.isEmpty {
+                        SettingsItem(title: "Mac", detail: $transmitterInfo.transmitterMacAddress )
+                    }
+                
+                    SettingsItem(title: "Sensor Type", detail: $transmitterInfo.sensorType )
+                
+                    SettingsItem(title: "Sensor Start", detail: sensorInfo.activatedAtString )
+                    SettingsItem(title: "Sensor End", detail: sensorInfo.expiresAtString )
                 }
-                
-                // The firmware version is not always extractable for all devices
-                // and the libre2 direct version does not support it at all
-                if !transmitterInfo.hardware.isEmpty {
-                    SettingsItem(title: "Hardware", detail: $transmitterInfo.hardware )
-                }
-                // The firmware version is not always extractable for all devices
-                // and the libre2 direct version does not support it at all
-                if !transmitterInfo.firmware.isEmpty {
-                    SettingsItem(title: "Firmware", detail: $transmitterInfo.firmware )
-                }
-                
-                SettingsItem(title: "Connection State", detail: $transmitterInfo.connectionState )
-                SettingsItem(title: "Transmitter Type", detail: $transmitterInfo.transmitterType )
-                
-                // The mac address of a given device is normally not available on ios
-                // Only the bluetooth identifier, which is a normalized derivative of the mac address is available
-                // However, some transmitters, such as the bubble, provide their own mac address as part of its advertisement info
-                // which we extract and put herer
-                if !transmitterInfo.transmitterMacAddress.isEmpty {
-                    SettingsItem(title: "Mac", detail: $transmitterInfo.transmitterMacAddress )
-                }
-                
-                SettingsItem(title: "Sensor Type", detail: $transmitterInfo.sensorType )
-                
-                SettingsItem(title: "Sensor Start", detail: sensorInfo.activatedAtString )
-                SettingsItem(title: "Sensor End", detail: sensorInfo.expiresAtString )
             }
+            .elaraRows()
         }
+        .elaraListBackground()
         .textSelection(.enabled)
     }
 

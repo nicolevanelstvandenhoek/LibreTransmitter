@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import LoopKitUI
 import LibreTransmitter
 
 struct NotificationSettingsView: View {
@@ -37,8 +38,12 @@ struct NotificationSettingsView: View {
 
     var body: some View {
         List {
-            additionalNotificationsSection
+            Group {
+                additionalNotificationsSection
+            }
+            .elaraRows()
         }
+        .elaraListBackground()
         .listStyle(InsetGroupedListStyle())
         .navigationBarTitle("Notification")
     }

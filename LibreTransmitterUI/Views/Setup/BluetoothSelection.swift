@@ -10,6 +10,7 @@ import Combine
 import CoreBluetooth
 import LibreTransmitter
 import SwiftUI
+import LoopKitUI
 
 private struct Defaults {
     static let rowBackground = Color(UIColor.secondarySystemGroupedBackground)
@@ -236,24 +237,28 @@ struct BluetoothSelection: View {
     }
     var deviceList : some View {
         List {
-            Section(header: header) {
-                ForEach(allDevices, id: \.name) { device in
-                    let requiresPhoneNFC = deviceRequiresPhoneNFC[device.asStringIdentifier, default: false]
+            Group {
+                Section(header: header) {
+                    ForEach(allDevices, id: \.name) { device in
+                        let requiresPhoneNFC = deviceRequiresPhoneNFC[device.asStringIdentifier, default: false]
 
-                    let requiresSetup = deviceRequiresSetup[device.asStringIdentifier, default: false]
-                    let rssigetter = Binding<RSSIInfo?>(get: {
-                        rssi[device.asStringIdentifier]
-                    }, set: { _ in
-                    // not ever needed
-                    })
+                        let requiresSetup = deviceRequiresSetup[device.asStringIdentifier, default: false]
+                        let rssigetter = Binding<RSSIInfo?>(get: {
+                            rssi[device.asStringIdentifier]
+                        }, set: { _ in
+                        // not ever needed
+                        })
 
-                    DeviceItem(device: device, requiresSetup: requiresSetup, requiresPhoneNFC: requiresPhoneNFC, details: deviceDetails[device.asStringIdentifier]!, rssi: rssigetter)
+                        DeviceItem(device: device, requiresSetup: requiresSetup, requiresPhoneNFC: requiresPhoneNFC, details: deviceDetails[device.asStringIdentifier]!, rssi: rssigetter)
+                    }
+                }
+                Section {
+                    ListFooter(devicesCount: allDevices.count)
                 }
             }
-            Section {
-                ListFooter(devicesCount: allDevices.count)
-            }
+            .elaraRows()
         }
+        .elaraListBackground()
         .onAppear {
             print(" asking searcher to search!")
             self.searcher.scanForCompatibleDevices()

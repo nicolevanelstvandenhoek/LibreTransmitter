@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import LoopKitUI
 import Combine
 import LibreTransmitter
 
@@ -29,51 +30,55 @@ struct GlucoseSettingsView: View {
     
     var body: some View {
         List {
+            Group {
 
-            Section(header: Text(LocalizedString("Backfill options", comment: "Text describing header for backfill options in glucosesettingsview"))) {
-                Toggle("Backfill from history", isOn: $mmBackfillFromHistory)
-            }
-            Section(header: Text(LocalizedString("Remote data storage", comment: "Text describing header for remote data storage"))) {
-                Toggle("Upload to remote data service", isOn: $mmSyncToNS)
-
-            }
-            Section {
-                Toggle("Smooth glucose readings", isOn: $glucoseSmoothingEnabled)
-            } header: {
-                Text("Glucose processing")
-            } footer: {
-                Text("Applies a five-point moving average to newly received trend readings.")
-            }
-            Section {
-                Toggle("Send every Libre 2 / Libre 2 Plus reading (experimental)", isOn: Binding(
-                    get: { minuteByMinuteForwardingEnabled },
-                    set: { enabled in
-                        if enabled {
-                            showingMinuteByMinuteWarning = true
-                        } else {
-                            minuteByMinuteForwardingEnabled = false
-                        }
-                    }
-                ))
-            } header: {
-                Text("Libre 2 / Libre 2 Plus forwarding")
-            } footer: {
-                if minuteByMinuteForwardingEnabled {
-                    Text("For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once per minute.")
-                } else {
-                    Text("For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once every five minutes.")
+                Section(header: Text(LocalizedString("Backfill options", comment: "Text describing header for backfill options in glucosesettingsview"))) {
+                    Toggle("Backfill from history", isOn: $mmBackfillFromHistory)
                 }
-            }
-            Section(header: Text(LocalizedString("Debug options", comment: "Text describing header for debug options in glucosesettingsview")), footer: Text(LocalizedString("Adds a lot of data to the Issue Report ", comment: "Text informing user of potentially large reports"))) {
-                Toggle("Persist sensordata", isOn: $shouldPersistSensorData)
-                    .onChange(of: shouldPersistSensorData) { _, newValue in
-                        if !newValue {
-                            UserDefaults.standard.queuedSensorData = nil
+                Section(header: Text(LocalizedString("Remote data storage", comment: "Text describing header for remote data storage"))) {
+                    Toggle("Upload to remote data service", isOn: $mmSyncToNS)
+
+                }
+                Section {
+                    Toggle("Smooth glucose readings", isOn: $glucoseSmoothingEnabled)
+                } header: {
+                    Text("Glucose processing")
+                } footer: {
+                    Text("Applies a five-point moving average to newly received trend readings.")
+                }
+                Section {
+                    Toggle("Send every Libre 2 / Libre 2 Plus reading (experimental)", isOn: Binding(
+                        get: { minuteByMinuteForwardingEnabled },
+                        set: { enabled in
+                            if enabled {
+                                showingMinuteByMinuteWarning = true
+                            } else {
+                                minuteByMinuteForwardingEnabled = false
+                            }
                         }
+                    ))
+                } header: {
+                    Text("Libre 2 / Libre 2 Plus forwarding")
+                } footer: {
+                    if minuteByMinuteForwardingEnabled {
+                        Text("For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once per minute.")
+                    } else {
+                        Text("For direct Libre 2 and Libre 2 Plus connections only. LibreTransmitter forwards the newest available reading about once every five minutes.")
                     }
-            }
+                }
+                Section(header: Text(LocalizedString("Debug options", comment: "Text describing header for debug options in glucosesettingsview")), footer: Text(LocalizedString("Adds a lot of data to the Issue Report ", comment: "Text informing user of potentially large reports"))) {
+                    Toggle("Persist sensordata", isOn: $shouldPersistSensorData)
+                        .onChange(of: shouldPersistSensorData) { _, newValue in
+                            if !newValue {
+                                UserDefaults.standard.queuedSensorData = nil
+                            }
+                        }
+                }
             
+            }
+            .elaraRows()
         }
+        .elaraListBackground()
         .onAppear {
             if requiresAuthentication && !authSuccess {
                 self.authenticate { success in
