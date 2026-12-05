@@ -11,6 +11,50 @@ import XCTest
 
 class LibreTransmitterTests: XCTestCase {
 
+    // Readings are reported up to and including the wear limit minute, then cut off, as the
+    // official reader does; an unknown limit (0) cuts off nothing.
+    private func reading(_ minutesAgo: Double, now: Date) -> LibreGlucose {
+        LibreGlucose(unsmoothedGlucose: 120, glucoseDouble: 120, timestamp: now.addingTimeInterval(-60 * minutesAgo))
+    }
+
+    // Libre 2 BLE backfill: nothing while readings arrive on time; after a gap, readings from the
+    // packet at least 4.5 minutes apart and from both ends of the gap, newest first.
+    func testBLEBackfillOnlyAfterAGap() {
+        let now = Date(timeIntervalSince1970: 1_792_000_000)
+        // a packet's trend (0, 2, 4, 6, 7, 12, 15 min) and history (e.g. 9, 24, 39 min) readings
+        let candidates = [0, 2, 4, 6, 7, 12, 15].map { reading(Double($0), now: now) } + [9, 24, 39].map { reading(Double($0), now: now) }
+        typealias M = LibreTransmitterManagerV3
+        // on time: last reported 5 minutes ago -> nothing
+        XCTAssertTrue(M.bleBackfill(candidates, lastReported: now.addingTimeInterval(-5 * 60), newest: now).isEmpty)
+        // no last reported reading -> nothing
+        XCTAssertTrue(M.bleBackfill(candidates, lastReported: nil, newest: now).isEmpty)
+        // a 30 minute gap: 6, 12 and 24 minutes old (0-4 are too close to the newest, 7 and 9 to 6,
+        // 15 to 12; 39 is before the gap)
+        let gap30 = M.bleBackfill(candidates, lastReported: now.addingTimeInterval(-30 * 60), newest: now)
+        XCTAssertEqual(gap30.map { now.timeIntervalSince($0.startDate) / 60 }, [6, 12, 24])
+        // a 50 minute gap reaches the oldest history reading too
+        let gap50 = M.bleBackfill(candidates, lastReported: now.addingTimeInterval(-50 * 60), newest: now)
+        XCTAssertEqual(gap50.map { now.timeIntervalSince($0.startDate) / 60 }, [6, 12, 24, 39])
+        // spacing holds between all picked readings and both ends
+        for pair in zip(gap50, gap50.dropFirst()) {
+            XCTAssertGreaterThanOrEqual(pair.0.startDate.timeIntervalSince(pair.1.startDate), M.bleBackfillSpacing)
+        }
+    }
+
+    func testBLEHistoryDatingAmbiguity() {
+        typealias M = LibreTransmitterManagerV3
+        XCTAssertFalse(M.historyIsUnambiguous(age: 302))
+        XCTAssertFalse(M.historyIsUnambiguous(age: 16_937))
+        for age in [300, 301, 303, 310, 316, 16_940] { XCTAssertTrue(M.historyIsUnambiguous(age: age), "\(age)") }
+    }
+
+    func testWearLimitCutoff() {
+        XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 20_758, maxAge: 20_759))
+        XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 20_759, maxAge: 20_759))
+        XCTAssertTrue(LibreTransmitterManagerV3.isPastWearLimit(age: 20_760, maxAge: 20_759))
+        XCTAssertFalse(LibreTransmitterManagerV3.isPastWearLimit(age: 30_000, maxAge: 0))
+    }
+
     override func setUp() {
         super.setUp()
         // Put setup code here. This method is called before the invocation of each test method in the class.
@@ -26,20 +70,41 @@ class LibreTransmitterTests: XCTestCase {
         XCTAssertEqual(Features.minimumDirectUpdateInterval(oneMinuteReadingsEnabled: false), 270)
     }
 
-    func testGlucoseSmoothingDefaultsToEnabled() {
+    func testGlucoseSmoothingDefaultsToThePreviousGlucoseAverage() {
         let defaults = UserDefaults(suiteName: #function)!
         defaults.removePersistentDomain(forName: #function)
 
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .glucose)
         XCTAssertTrue(defaults.glucoseSmoothingEnabled)
+        XCTAssertFalse(defaults.temperatureSmoothingEnabled)
     }
 
-    func testGlucoseSmoothingCanBeDisabled() {
+    func testGlucoseSmoothingModes() {
         let defaults = UserDefaults(suiteName: #function)!
         defaults.removePersistentDomain(forName: #function)
 
-        defaults.glucoseSmoothingEnabled = false
-
+        defaults.glucoseSmoothingMode = .temperature
         XCTAssertFalse(defaults.glucoseSmoothingEnabled)
+        XCTAssertTrue(defaults.temperatureSmoothingEnabled)
+
+        defaults.glucoseSmoothingMode = .glucose
+        XCTAssertTrue(defaults.glucoseSmoothingEnabled)
+        XCTAssertFalse(defaults.temperatureSmoothingEnabled)
+
+        defaults.glucoseSmoothingMode = .off
+        XCTAssertFalse(defaults.glucoseSmoothingEnabled)
+        XCTAssertFalse(defaults.temperatureSmoothingEnabled)
+    }
+
+    func testGlucoseSmoothingTurnedOffBeforeTheModeIsOff() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+
+        defaults.set(false, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .off)
+
+        defaults.set(true, forKey: "com.loopkit.libreGlucoseSmoothingEnabled")
+        XCTAssertEqual(defaults.glucoseSmoothingMode, .glucose)
     }
 
     func testTrendUsesSmoothedGlucoseValues() {
@@ -140,6 +205,42 @@ class LibreTransmitterTests: XCTestCase {
             glucoseDouble: smoothed,
             timestamp: Date(timeIntervalSince1970: 1_000_000).addingTimeInterval(minutes * 60)
         )
+    }
+
+    func testLibre2EUWithFirstByte84IsLibre2() {
+        // Reported by a user with an EU sensor whose serial starts with 303
+        XCTAssertEqual(SensorType(patchInfo: Data([0x84, 0x0E, 0x30, 0x01, 0xA0, 0x2A])), .libre2)
+    }
+
+    func testUnlistedFirstByteWithLibre2EUPatchInfoIsLibre2() {
+        XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x30, 0x01, 0x00, 0x00])), .libre2)
+        // Generation 2 (security version 9 or more), another region or another family stays unknown
+        XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x39, 0x01, 0x00, 0x00])), .unknown)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x30, 0x02, 0x00, 0x00])), .unknown)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x70, 0x01, 0x00, 0x00])), .unknown)
+    }
+
+    func testEightBytePatchInfoIsRead() {
+        XCTAssertEqual(SensorType(patchInfo: Data([0x55, 0x0E, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x84, 0x0E, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00])), .libre2)
+    }
+
+    func testGeneration2WithAListedFirstByteIsUnknown() {
+        // An Australian sensor: first byte 7F like EU ones, but security version A (generation 2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x7F, 0x0E, 0x3A, 0x04, 0x00, 0x00])), .unknown)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x7F, 0x0E, 0x31, 0x01, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0x9D, 0x08, 0x30, 0x01, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0xC5, 0x09, 0x30, 0x01, 0x00, 0x00])), .libre2)
+        XCTAssertEqual(SensorType(patchInfo: Data([0xC6, 0x09, 0x31, 0x01, 0x00, 0x00])), .libre2)
+    }
+
+    func testWrongSensorTypeShowsThePatchInfo() {
+        // A first byte that isn't a known Libre 2 one, as a new sensor batch can report.
+        let patchInfo = Data([0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC])
+        XCTAssertEqual(SensorType(patchInfo: patchInfo), .unknown)
+
+        let error = PairingError.wrongSensorType(patchInfo: patchInfo)
+        XCTAssertEqual(error.localizedDescription, "Wrong sensor type detected (patch info: 123456789ABC)")
     }
 
 }
