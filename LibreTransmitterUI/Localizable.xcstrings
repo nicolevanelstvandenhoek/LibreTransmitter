@@ -15232,6 +15232,36 @@
           }
         }
       }
+    },
+    "MAC address" : {
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAC-adres"
+          }
+        }
+      }
+    },
+    "Sensor Region" : {
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensorregio"
+          }
+        }
+      }
+    },
+    "Most libre 1 and libre 2 sensors are supported, including Libre 2 generation 2 and Libre 2 Plus sensors; see readme.md for details." : {
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De meeste Libre 1- en Libre 2-sensoren worden ondersteund, inclusief Libre 2 generatie 2 en Libre 2 Plus; zie readme.md voor details."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
