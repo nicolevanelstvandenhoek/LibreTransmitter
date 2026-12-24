@@ -53,7 +53,7 @@ struct SimulatorPairingNotice: View {
             if let pairingError {
                 Text(verbatim: "Pairing failed: \(pairingError)")
                     .font(.footnote)
-                    .foregroundColor(.red)
+                    .foregroundColor(Color("LoopRed"))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
